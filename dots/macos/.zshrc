@@ -1,11 +1,91 @@
-eval "$(starship init zsh)"
+#* ════════════════════════════════════════════════════════════════
+#* Environment
+#* ════════════════════════════════════════════════════════════════
 
-setopt AUTO_CD
-setopt correct
+#* Path
+typeset -U path fpath
 
+BREW_PREFIX=/opt/homebrew
+export PNPM_HOME="$HOME/Library/pnpm"
+export BUN_INSTALL="$HOME/.bun"
+export NVM_DIR="$HOME/.nvm"
+
+path=(
+  $HOME/.pm/bin
+  $HOME/perl5/bin
+  $BUN_INSTALL/bin
+  /Library/TeX/texbin
+  $BREW_PREFIX/sbin
+  $PNPM_HOME
+  $HOME/.cargo/bin
+  $BREW_PREFIX/opt/llvm/bin
+  $path
+)
+
+#* LLVM / Clang
+export LDFLAGS="-L$BREW_PREFIX/opt/llvm/lib"
+export CPPFLAGS="-I$BREW_PREFIX/opt/llvm/include"
+export CMAKE_PREFIX_PATH="$BREW_PREFIX/opt/llvm"
+
+#* Perl local::lib
+export PERL5LIB="$HOME/perl5/lib/perl5${PERL5LIB:+:$PERL5LIB}"
+export PERL_LOCAL_LIB_ROOT="$HOME/perl5${PERL_LOCAL_LIB_ROOT:+:$PERL_LOCAL_LIB_ROOT}"
+export PERL_MB_OPT="--install_base \"$HOME/perl5\""
+export PERL_MM_OPT="INSTALL_BASE=$HOME/perl5"
+
+#* Misc
+export GPG_TTY=$(tty)
 export LS_COLORS="rs=0:no=00:mi=00:mh=00:ln=01;36:or=01;31:di=01;34:ow=04;01;34:st=34:tw=04;34:pi=01;33:so=01;33:do=01;33:bd=01;33:cd=01;33:su=01;35:sg=01;35:ca=01;35:ex=01;32:"
 
-#* Set up fzf key bindings and fuzzy completion
+#* ════════════════════════════════════════════════════════════════
+#* Shell
+#* ════════════════════════════════════════════════════════════════
+
+#* Options & history
+setopt AUTO_CD CORRECT
+
+HISTFILE=~/.zsh_history
+HISTSIZE=50000
+SAVEHIST=50000
+setopt SHARE_HISTORY HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE
+
+#* Completions
+fpath=(
+  $HOME/.docker/completions
+  $BREW_PREFIX/share/zsh-completions
+  $fpath
+)
+
+autoload -Uz compinit
+() {
+  setopt local_options extended_glob
+  if [[ -n $HOME/.zcompdump(#qN.mh+24) ]]; then compinit; else compinit -C; fi
+}
+
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
+zstyle ':completion:*' menu select
+zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
+
+[ -s "$BUN_INSTALL/_bun" ] && source "$BUN_INSTALL/_bun"
+
+#* Key bindings
+exit-shell() { exit }
+zle -N exit-shell
+bindkey '^D' exit-shell
+
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+bindkey '^[[A' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search
+
+#* ════════════════════════════════════════════════════════════════
+#* Tools
+#* ════════════════════════════════════════════════════════════════
+
+#* fzf
 source <(fzf --zsh)
 
 export FZF_DEFAULT_OPTS=$FZF_DEFAULT_OPTS'
@@ -16,114 +96,67 @@ export FZF_DEFAULT_OPTS=$FZF_DEFAULT_OPTS'
   --padding="1"
   --height 80%
 '
-
-# -- Use fd instead of fzf --
 export FZF_DEFAULT_COMMAND="fd --type=f --hidden --strip-cwd-prefix --exclude .git"
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 export FZF_ALT_C_COMMAND="fd --type=d --hidden --strip-cwd-prefix --exclude .git"
-
-# Use fd (https://github.com/sharkdp/fd) for listing path candidates.
-# - The first argument to the function ($1) is the base path to start traversal
-# - See the source code (completion.{bash,zsh}) for the details.
-_fzf_compgen_path() {
-  fd --hidden --exclude .git . "$1"
-}
-
-# Use fd to generate the list for directory completion
-_fzf_compgen_dir() {
-  fd --type=d --hidden --exclude .git . "$1"
-}
-
-#* eza & bat previews
 export FZF_CTRL_T_OPTS="--preview 'bat -n --color=always --line-range :500 {}'"
 export FZF_ALT_C_OPTS="--preview 'eza --tree --color=always {} | head -200'"
 
-# Advanced customization of fzf options via _fzf_comprun function
-# - The first argument to the function is the name of the command.
-# - You should make sure to pass the rest of the arguments to fzf.
-_fzf_comprun() {
-  local command=$1
-  shift
+_fzf_compgen_path() { fd --hidden --exclude .git . "$1" }
+_fzf_compgen_dir()  { fd --type=d --hidden --exclude .git . "$1" }
 
+_fzf_comprun() {
+  local command=$1; shift
   case "$command" in
     cd)           fzf --preview 'eza --tree --color=always {} | head -200' "$@" ;;
-    export|unset) fzf --preview "eval 'echo $'{}"         "$@" ;;
-    ssh)          fzf --preview 'dig {}'                   "$@" ;;
+    export|unset) fzf --preview "eval 'echo $'{}" "$@" ;;
+    ssh)          fzf --preview 'dig {}' "$@" ;;
     *)            fzf --preview "bat -n --color=always --line-range :500 {}" "$@" ;;
   esac
 }
 
-# unalias ls
+#* nvm
+[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+[ -s "$NVM_DIR/bash_completion" ] && . "$NVM_DIR/bash_completion"
+
+
+#* ════════════════════════════════════════════════════════════════
+#* Aliases
+#* ════════════════════════════════════════════════════════════════
+
+#* General
 alias ls='eza --color=always --long --all --git --git-repos --modified --icons=always --no-user --no-permissions --tree --ignore-glob="build|node_modules" --level=1'
-
-#* Disabling/enabling
-# function sleep() {
-#   if [ -z "$1" ]; then
-#     echo "Usage: sleep [on] | [off]"
-#     return 1
-#   fi
-
-#   if [ "$1" = "on" ]; then
-#     sudo pmset -a disablesleep 0
-#     echo "Sleep enabled"
-#   elif [ "$1" = "off" ]; then
-#     sudo pmset -a disablesleep 1
-#     echo "Sleep disabled"
-#   else
-#     echo "Usage: sleep [on] | [off]"
-#     return 1
-#   fi
-# }
-
-# autoload -Uz sleep
-
-#* Make vi into nvim (lazyvim)
-# unalias vi
 alias vi=nvim
-
-#* zoxide
-eval "$(zoxide init zsh)"
-alias cd="z"
-
-#* Restarting shell
-alias rezsh="source ~/.zshrc && clear"
-
-#* Time machine backup
-function TM() {
-  if [[ $1 == "--start" ]]; then
-    tmutil startbackup
-  elif [[ $1 == "--stat" ]]; then
-    tmutil status
-  elif [[ $1 == "--stop" ]]; then
-    tmutil stopbackup
-  else
-    echo "Invalid option. Usage: TM [--start] [--stat] [--stop]"
-  fi
-}
-
-autoload -Uz TM
-
-#* nodejs
 alias js=node
+alias python=python3
+alias rezsh="source ~/.zshrc && clear"
+alias pipes="pipes.sh -p 10 -t 3"
+alias bu="brew update && brew upgrade -y && brew cleanup --prune=all && brew autoremove"
+alias basecret="bunx @better-auth/cli secret"
 
-#* SSH alias
-alias pepperserver="ssh pepper@100.92.19.12"
-alias pepperpi="ssh pepper@100.77.239.107"
-
-#* Mitmproxy proxy settings
-
-#* Mitmproxy start local proxy
-function mitmlocal() {
-  networksetup -setwebproxy wi-fi 127.0.0.1 8080 off
-  networksetup -setsecurewebproxy wi-fi 127.0.0.1 8080 off
-  mitmweb
-}
-
-#* Reset proxy settings
-function resetproxy() {
-  networksetup -setwebproxystate wi-fi off
-  networksetup -setsecurewebproxystate wi-fi off
-}
+#* Git
+alias ga="git add"
+alias gaa="git add ."
+alias gb="git branch"
+alias gcm="git commit -m"
+alias gs="git switch"
+alias gsc="git switch -c"
+alias gsm="git switch --merge"
+alias gr="git restore"
+alias grs="git restore --staged"
+alias grim="git rebase -i main"
+alias gd="git diff"
+alias gf="git fetch"
+alias gfp="git fetch -p"
+alias gft="git pull && git fetch --tags --force"
+alias gpd="git pull"
+alias gpu="git push"
+alias gpuhead="git push -u origin HEAD"
+alias gst="git stash push -u -m \"WIP\""
+alias gsp="git stash pop"
+alias gcf="git clean -f"
+alias glog="git log --graph --pretty='%Cred%h%Creset -%C(auto)%d%Creset %s %Cgreen(%ar) %C(bold blue)<%an>%Creset' --stat --show-signature"
+alias ghd="gh dash"
 
 #* Rust
 alias cc="cargo check"
@@ -133,59 +166,6 @@ alias cr="cargo run"
 alias ct="cargo test"
 alias cf="cargo fmt"
 alias cclippy="cargo clippy -- -D warnings"
-
-#* Git
-alias gpd="git pull"
-alias gpu="git push"
-alias ga="git add"
-alias gaa="git add ."
-alias gcm="git commit -m"
-alias gsb="git switch -b"
-alias gs="git switch"
-alias gsm="git switch --merge"
-alias gr="git restore"
-alias grs="git restore --staged"
-alias grim="git rebase -i main"
-alias gst="git stash push -u -m \"WIP\""
-alias gsp="git stash pop"
-alias glog="git log --graph --pretty='%Cred%h%Creset -%C(auto)%d%Creset %s %Cgreen(%ar) %C(bold blue)<%an>%Creset' --stat --show-signature"
-alias gd="git diff"
-alias gfp="git fetch -p"
-alias gcf="git clean -f"
-alias gpuhead="git push -u origin HEAD"
-
-function gtp() {
-  if [ -z "$1" ]; then
-    echo "Usage: gtp <version>"
-    return 1
-  fi
-
-  TAG=$1
-  [[ $TAG != v* ]] && TAG="v$TAG"
-  git tag -a "$TAG" -m "$TAG" && git push origin "$TAG"
-}
-
-alias ghd="gh dash"
-
-function ztime() {
-  python3 - << 'EOF'
-from datetime import datetime, timezone
-print(datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"))
-EOF
-}
-
-function rdns() {
-  if [ -z "$1" ]; then
-    echo "Usage: railway-dns <DOMAIN>"
-    return 1
-  fi
-
-  echo "Getting CNAME records..."
-  nslookup -type=CNAME $1
-  echo "\nGetting TXT records..."
-  nslookup -type=TXT _railway-verify.$1
-  return 0
-}
 
 #* Go
 alias gor="go run ."
@@ -200,89 +180,71 @@ alias cBb="cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON"
 alias cbb="cmake --build build"
 alias cbbc="cmake --build build --clean-first"
 
-#* Better-auth secret
-alias basecret="pnpm dlx @better-auth/cli secret"
+#* ════════════════════════════════════════════════════════════════
+#* Functions
+#* ════════════════════════════════════════════════════════════════
 
-function dns() {
-  if [[ $1 == "--cf" ]]; then
-    networksetup -setdnsservers Wi-Fi 1.1.1.1
-  elif [[ $1 == "--none" ]]; then
-    networksetup -setdnsservers Wi-Fi Empty
-  elif [[ $1 == "--stat" ]]; then
-    networksetup -getdnsservers Wi-Fi
-  elif [[ $1 == "--flush" ]]; then
-    sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
-  else
-    echo "Invalid option. Usage: dns [--cf] [--stat] [--none] [--flush]"
-  fi
+gtp() {
+  [[ -z $1 ]] && { echo "Usage: gtp <version>"; return 1 }
+  local tag=$1
+  [[ $tag != v* ]] && tag="v$tag"
+  git tag -a "$tag" -m "$tag" && git push origin "$tag"
 }
 
-#* Kill pm3 instances
-function killpm3() {
-  sudo kill -9 $(sudo lsof /dev/tty.usbmodemiceman1 | awk 'NR>1 {print $2}');
+ztime() {
+  python3 -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"))'
 }
 
-autoload -Uz killpm3
-
-#* Clang/G++
-export PATH="/opt/homebrew/opt/llvm/bin:$PATH"
-export LDFLAGS="-L/opt/homebrew/opt/llvm/lib"
-export CPPFLAGS="-I/opt/homebrew/opt/llvm/include"
-export CMAKE_PREFIX_PATH="/opt/homebrew/opt/llvm"
-
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
-
-export GPG_TTY=$(tty)
-
-# Rust initialization
-. "$HOME/.cargo/env"
-
-# pnpm
-export PNPM_HOME="/Users/benjamink/Library/pnpm"
-case ":$PATH:" in
-  *":$PNPM_HOME:"*) ;;
-  *) export PATH="$PNPM_HOME:$PATH" ;;
-esac
-# pnpm end
-
-export PATH="/opt/homebrew/sbin:$PATH"
-export PATH="/Library/TeX/texbin:$PATH"
-
-if type brew &>/dev/null; then
-  fpath=(
-    /Users/benjamink/.docker/completions
-    $(brew --prefix)/share/zsh-completions
-    $fpath
-  )
-else
-  fpath=(/Users/benjamink/.docker/completions $fpath)
-fi
-
-autoload -Uz compinit
-compinit
-
-zstyle ':completion:*' menu select
-zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
-zstyle ':completion:*' group-name ''
-zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
-
-exit-shell() {
-  exit
+rdns() {
+  [[ -z $1 ]] && { echo "Usage: rdns <DOMAIN>"; return 1 }
+  echo "Getting CNAME records..."
+  nslookup -type=CNAME "$1"
+  echo "\nGetting TXT records..."
+  nslookup -type=TXT "_railway-verify.$1"
 }
 
-zle -N exit-shell
-bindkey '^D' exit-shell
+dns() {
+  case $1 in
+    --cf)    networksetup -setdnsservers Wi-Fi 1.1.1.1 ;;
+    --none)  networksetup -setdnsservers Wi-Fi Empty ;;
+    --stat)  networksetup -getdnsservers Wi-Fi ;;
+    --flush) sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder ;;
+    *)       echo "Usage: dns [--cf] [--stat] [--none] [--flush]" ;;
+  esac
+}
 
-autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+tm() {
+  case $1 in
+    --start) tmutil startbackup ;;
+    --stat)  tmutil status ;;
+    --stop)  tmutil stopbackup ;;
+    *)       echo "Usage: tm [--start] [--stat] [--stop]" ;;
+  esac
+}
 
-zle -N up-line-or-beginning-search
-zle -N down-line-or-beginning-search
+#* mitmproxy
+mitmlocal() {
+  networksetup -setwebproxy wi-fi 127.0.0.1 8080 off
+  networksetup -setsecurewebproxy wi-fi 127.0.0.1 8080 off
+  mitmweb
+}
+resetproxy() {
+  networksetup -setwebproxystate wi-fi off
+  networksetup -setsecurewebproxystate wi-fi off
+}
 
-bindkey '^[[A' up-line-or-beginning-search
-bindkey '^[[B' down-line-or-beginning-search
+#* Proxmark3
+killpm3() {
+  sudo kill -9 $(sudo lsof /dev/tty.usbmodemiceman1 | awk 'NR>1 {print $2}')
+}
 
+#* ════════════════════════════════════════════════════════════════
+#* Prompt/plugins
+#* ════════════════════════════════════════════════════════════════
 
-source $(brew --prefix)/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-source $(brew --prefix)/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+eval "$(starship init zsh)"
+eval "$(zoxide init zsh)"
+alias cd="z"
+
+source $BREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+source $BREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
