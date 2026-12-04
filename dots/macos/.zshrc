@@ -134,6 +134,15 @@ alias pipes="pipes.sh -p 10 -t 3"
 alias bu="brew update && brew upgrade -y && brew cleanup --prune=all && brew autoremove"
 alias basecret="bunx @better-auth/cli secret"
 
+#* Biome
+alias bf="biome format"
+alias bfw="biome format --write"
+alias bl="biome lint"
+alias blw="biome lint --write"
+alias bck="biome check"
+alias bckw="biome check --write"
+alias bmw="biome migrate --write"
+
 #* Git
 alias ga="git add"
 alias gaa="git add ."
@@ -183,6 +192,35 @@ alias cbbc="cmake --build build --clean-first"
 #* ════════════════════════════════════════════════════════════════
 #* Functions
 #* ════════════════════════════════════════════════════════════════
+
+ncu() {
+  [[ -f package.json ]] || { echo "ncu: no package.json in this directory"; return 1 }
+
+  local dry=false
+  local -a args
+  for arg in "$@"; do
+    case $arg in
+      -D|--dry-run) dry=true ;;
+      *)            args+=("$arg") ;;
+    esac
+  done
+
+  if $dry; then
+    bunx npm-check-updates "${args[@]}"
+    return
+  fi
+
+  local pm
+  if   [[ -f bun.lock || -f bun.lockb ]]; then pm=bun
+  elif [[ -f pnpm-lock.yaml ]];           then pm=pnpm
+  elif [[ -f package-lock.json ]];        then pm=npm
+  else
+    pm=$(sed -nE 's/.*"packageManager": *"([a-z]+)@.*/\1/p' package.json)
+    pm=${pm:-npm}
+  fi
+
+  bunx npm-check-updates -u "${args[@]}" && echo "\nInstalling with $pm..." && $pm install
+}
 
 gtp() {
   [[ -z $1 ]] && { echo "Usage: gtp <version>"; return 1 }
