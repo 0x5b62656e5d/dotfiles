@@ -49,8 +49,8 @@ $xmake\
 $zig\
 $buf\
 $conda\
-$status\
 $hostname\
+$status\
 $cmd_duration\
 $time
 $sudo\
