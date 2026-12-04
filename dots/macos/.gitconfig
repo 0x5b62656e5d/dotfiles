@@ -1,15 +1,18 @@
 [user]
-	email =
-	name =
-	signingkey =
+	email = ben@benkou.dev
+	name = 0x5b62656e5d
+	signingkey = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGEDHCE8NGDtdHosZ4IRFugNw1GIIyX93IPqlNAl7VzP
 [commit]
 	gpgsign = true
 [tag]
 	gpgSign = true
 [gpg]
-	program = gpg
+	format = ssh
 [filter "lfs"]
 	clean = git-lfs clean -- %f
 	smudge = git-lfs smudge -- %f
 	process = git-lfs filter-process
 	required = true
+[gpg "ssh"]
+	program = "/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
+	allowedSignersFile = ~/.ssh/allowed_signers
