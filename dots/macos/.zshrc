@@ -204,16 +204,16 @@ alias cbbc="cmake --build build --clean-first"
 alias basecret="pnpm dlx @better-auth/cli secret"
 
 function dns() {
-  if [[ $1 == "--CF" ]]; then
+  if [[ $1 == "--cf" ]]; then
     networksetup -setdnsservers Wi-Fi 1.1.1.1
-  elif [[ $1 == "--None" ]]; then
+  elif [[ $1 == "--none" ]]; then
     networksetup -setdnsservers Wi-Fi Empty
-  elif [[ $1 == "--Stat" ]]; then
+  elif [[ $1 == "--stat" ]]; then
     networksetup -getdnsservers Wi-Fi
   elif [[ $1 == "--flush" ]]; then
     sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
   else
-    echo "Invalid option. Usage: dns [--CF] [--Stat] [--None] [--flush]"
+    echo "Invalid option. Usage: dns [--cf] [--stat] [--none] [--flush]"
   fi
 }
 
@@ -267,6 +267,22 @@ zstyle ':completion:*' menu select
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
 zstyle ':completion:*' group-name ''
 zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
+
+exit-shell() {
+  exit
+}
+
+zle -N exit-shell
+bindkey '^D' exit-shell
+
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+
+bindkey '^[[A' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search
+
 
 source $(brew --prefix)/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 source $(brew --prefix)/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
